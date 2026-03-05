@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ConvertFlow — Document Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: rgba(255,255,255,0.07);
+    --accent: #ff5f1f;
+    --accent2: #ffaa00;
+    --accent3: #00e5ff;
+    --text: #f0f0f5;
+    --muted: #7a7a90;
+    --success: #00d084;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* BG GRID */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,95,31,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,95,31,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* GLOW ORBS */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.35;
+  }
+  .orb-1 { width: 500px; height: 500px; background: #ff5f1f; top: -150px; left: -100px; animation: drift1 12s ease-in-out infinite alternate; }
+  .orb-2 { width: 400px; height: 400px; background: #00e5ff; bottom: -100px; right: -100px; animation: drift2 15s ease-in-out infinite alternate; }
+  .orb-3 { width: 300px; height: 300px; background: #ffaa00; top: 40%; left: 50%; transform: translateX(-50%); animation: drift3 10s ease-in-out infinite alternate; opacity: 0.15; }
+
+  @keyframes drift1 { from { transform: translate(0,0); } to { transform: translate(60px, 80px); } }
+  @keyframes drift2 { from { transform: translate(0,0); } to { transform: translate(-60px, -40px); } }
+  @keyframes drift3 { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.3); } }
+
+  /* NAV */
+  nav {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 48px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--accent); }
+
+  .nav-badge {
+    background: rgba(255,95,31,0.12);
+    border: 1px solid rgba(255,95,31,0.3);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    z-index: 5;
+    text-align: center;
+    padding: 90px 24px 60px;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  .hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 6px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 28px;
+    animation: fadeUp 0.6s ease both;
+  }
+  .hero-tag .dot { width: 6px; height: 6px; background: var(--success); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(38px, 6vw, 68px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+  h1 .highlight {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-sub {
+    font-size: 17px;
+    color: var(--muted);
+    line-height: 1.6;
+    max-width: 520px;
+    margin: 0 auto 40px;
+    font-weight: 300;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* DROP ZONE */
+  .dropzone-wrap {
+    position: relative;
+    z-index: 5;
+    max-width: 680px;
+    margin: 0 auto 60px;
+    padding: 0 24px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .dropzone {
+    background: var(--card);
+    border: 2px dashed rgba(255,95,31,0.3);
+    border-radius: 20px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .dropzone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(255,95,31,0.05) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 20px 60px rgba(255,95,31,0.15);
+  }
+  .dropzone:hover::before, .dropzone.drag-over::before { opacity: 1; }
+
+  .drop-icon {
+    width: 64px;
+    height: 64px;
+    background: rgba(255,95,31,0.1);
+    border: 1px solid rgba(255,95,31,0.2);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 20px;
+    font-size: 26px;
+    transition: transform 0.3s;
+  }
+  .dropzone:hover .drop-icon { transform: scale(1.1) rotate(-5deg); }
+
+  .drop-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .drop-sub { font-size: 14px; color: var(--muted); margin-bottom: 24px; }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #ff8c3a);
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.2px;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(255,95,31,0.35); }
+  .btn-primary:active { transform: translateY(0); }
+
+  #fileInput { display: none; }
+
+  /* FORMAT SELECTOR */
+  .format-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .format-label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .format-select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+    min-width: 130px;
+  }
+  .format-select:focus { border-color: var(--accent); }
+
+  .arrow-icon { color: var(--muted); font-size: 18px; }
+
+  /* CONVERTER GRID */
+  .section {
+    position: relative;
+    z-index: 5;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .section-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .converters-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+  }
+
+  .conv-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.5s ease both;
+  }
+  .conv-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-radius: 16px;
+  }
+  .conv-card:hover {
+    border-color: rgba(255,255,255,0.15);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+  }
+  .conv-card:hover::before { opacity: 1; }
+
+  /* Color themes */
+  .conv-card.pdf::before { background: radial-gradient(ellipse at top left, rgba(255,50,50,0.08), transparent 60%); }
+  .conv-card.word::before { background: radial-gradient(ellipse at top left, rgba(0,120,255,0.08), transparent 60%); }
+  .conv-card.excel::before { background: radial-gradient(ellipse at top left, rgba(0,180,80,0.08), transparent 60%); }
+  .conv-card.ppt::before { background: radial-gradient(ellipse at top left, rgba(255,120,0,0.08), transparent 60%); }
+  .conv-card.image::before { background: radial-gradient(ellipse at top left, rgba(180,0,255,0.08), transparent 60%); }
+  .conv-card.other::before { background: radial-gradient(ellipse at top left, rgba(0,200,200,0.08), transparent 60%); }
+
+  .conv-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .conv-icon.pdf  { background: rgba(255,50,50,0.12); }
+  .conv-icon.word { background: rgba(0,120,255,0.12); }
+  .conv-icon.excel{ background: rgba(0,180,80,0.12); }
+  .conv-icon.ppt  { background: rgba(255,120,0,0.12); }
+  .conv-icon.image{ background: rgba(180,0,255,0.12); }
+  .conv-icon.other{ background: rgba(0,200,200,0.12); }
+
+  .conv-info { flex: 1; min-width: 0; }
+  .conv-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .conv-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+  .conv-arrow {
+    color: var(--muted);
+    font-size: 16px;
+    transition: transform 0.2s, color 0.2s;
+    flex-shrink: 0;
+  }
+  .conv-card:hover .conv-arrow { transform: translateX(4px); color: var(--accent); }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .modal-overlay.active { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 24px;
+    padding: 40px;
+    max-width: 460px;
+    width: 100%;
+    transform: translateY(20px) scale(0.97);
+    transition: transform 0.3s;
+    position: relative;
+  }
+  .modal-overlay.active .modal { transform: translateY(0) scale(1); }
+
+  .modal-close {
+    position: absolute;
+    top: 20px; right: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 18px;
+    transition: all 0.2s;
+  }
+  .modal-close:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+
+  .modal-icon {
+    width: 56px; height: 56px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+    margin-bottom: 20px;
+  }
+  .modal h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .modal p { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 28px; }
+
+  .modal-drop {
+    background: var(--surface);
+    border: 1.5px dashed rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 20px;
+  }
+  .modal-drop:hover { border-color: var(--accent); background: rgba(255,95,31,0.05); }
+  .modal-drop-icon { font-size: 30px; margin-bottom: 10px; }
+  .modal-drop-text { font-size: 13px; color: var(--muted); }
+  .modal-drop-text strong { color: var(--text); }
+
+  .modal-actions { display: flex; gap: 10px; }
+  .btn-secondary {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px;
+    border-radius: 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-secondary:hover { border-color: rgba(255,255,255,0.2); }
+  .btn-convert {
+    flex: 2;
+    background: linear-gradient(135deg, var(--accent), #ff8c3a);
+    border: none;
+    color: white;
+    padding: 12px;
+    border-radius: 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-convert:hover { box-shadow: 0 6px 20px rgba(255,95,31,0.35); }
+
+  /* PROGRESS */
+  .progress-bar {
+    height: 4px;
+    background: var(--surface);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: var(--card);
+    border: 1px solid var(--success);
+    color: var(--text);
+    padding: 14px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    max-width: 320px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-icon { font-size: 18px; }
+
+  /* STATS */
+  .stats-row {
+    display: flex;
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin: 0 24px 60px;
+    max-width: 1100px;
+    margin-left: auto;
+    margin-right: auto;
+    position: relative;
+    z-index: 5;
+  }
+  .stat {
+    flex: 1;
+    background: var(--card);
+    padding: 24px;
+    text-align: center;
+  }
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); }
+
+  /* FOOTER */
+  footer {
+    position: relative;
+    z-index: 5;
+    border-top: 1px solid var(--border);
+    padding: 24px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 600px) {
+    nav { padding: 16px 20px; }
+    .hero { padding: 60px 16px 40px; }
+    footer { flex-direction: column; gap: 8px; text-align: center; padding: 20px; }
+    .stats-row { margin: 0 16px 40px; }
+    .stat-num { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<nav>
+  <div class="logo">Convert<span>Flow</span></div>
+  <div class="nav-badge">✦ FREE &amp; INSTANT</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-tag"><span class="dot"></span> No signup required</div>
+  <h1>Convert Any<br><span class="highlight">Document</span><br>Instantly</h1>
+  <p class="hero-sub">PDF, Word, Excel, PowerPoint, Images — transform your files in seconds. No watermarks, no limits.</p>
+</section>
+
+<!-- DROPZONE -->
+<div class="dropzone-wrap">
+  <div class="dropzone" id="mainDrop" onclick="document.getElementById('fileInput').click()">
+    <div class="drop-icon">📂</div>
+    <div class="drop-title">Drop your file here</div>
+    <div class="drop-sub">or click to browse files from your device</div>
+    <button class="btn-primary" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">Choose File</button>
+    <div class="format-row" onclick="event.stopPropagation()">
+      <span class="format-label">Convert from</span>
+      <select class="format-select" id="fromFormat">
+        <option>PDF</option>
+        <option>Word (.docx)</option>
+        <option>Excel (.xlsx)</option>
+        <option>PowerPoint</option>
+        <option>JPG / PNG</option>
+        <option>CSV</option>
+        <option>HTML</option>
+        <option>TXT</option>
+      </select>
+      <span class="arrow-icon">→</span>
+      <select class="format-select" id="toFormat">
+        <option>Word (.docx)</option>
+        <option>PDF</option>
+        <option>Excel (.xlsx)</option>
+        <option>PowerPoint</option>
+        <option>JPG / PNG</option>
+        <option>CSV</option>
+        <option>HTML</option>
+        <option>TXT</option>
+      </select>
+    </div>
+  </div>
+  <input type="file" id="fileInput" onchange="handleFileSelect(this)">
+</div>
+
+<!-- STATS -->
+<div class="stats-row">
+  <div class="stat"><div class="stat-num">25+</div><div class="stat-label">Formats Supported</div></div>
+  <div class="stat"><div class="stat-num">100%</div><div class="stat-label">Free to Use</div></div>
+  <div class="stat"><div class="stat-num">0</div><div class="stat-label">Watermarks</div></div>
+  <div class="stat"><div class="stat-num">SSL</div><div class="stat-label">Secure Transfer</div></div>
+</div>
+
+<!-- CONVERTER GRID -->
+<section class="section">
+  <div class="section-header">
+    <span class="section-title">Popular Conversions</span>
+    <div class="section-line"></div>
+  </div>
+
+  <div class="converters-grid" id="convertersGrid"></div>
+</section>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-icon" id="modalIcon"></div>
+    <h2 id="modalTitle"></h2>
+    <p id="modalDesc"></p>
+
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="modal-drop" onclick="document.getElementById('modalFile').click()">
+      <div class="modal-drop-icon">⬆️</div>
+      <div class="modal-drop-text"><strong>Click to upload</strong> or drag &amp; drop</div>
+      <div class="modal-drop-text" id="fileInfo" style="margin-top:6px; color: var(--success);"></div>
+    </div>
+    <input type="file" id="modalFile" style="display:none" onchange="handleModalFile(this)">
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-convert" onclick="startConvert()">✦ Convert Now</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span class="toast-icon">✅</span>
+  <span id="toastMsg">Conversion complete!</span>
+</div>
+
+<footer>
+  <span>© 2026 ConvertFlow</span>
+  <span>Privacy-first • Files deleted after 1 hour</span>
+</footer>
+
+<script>
+const conversions = [
+  { from:'PDF', to:'Word', icon:'📄', type:'pdf', desc:'Convert PDF documents to editable Word files' },
+  { from:'PDF', to:'Excel', icon:'📊', type:'pdf', desc:'Extract tables from PDFs into spreadsheets' },
+  { from:'PDF', to:'PowerPoint', icon:'📑', type:'pdf', desc:'Turn PDFs into editable presentations' },
+  { from:'PDF', to:'JPG', icon:'🖼️', type:'pdf', desc:'Convert PDF pages to high-quality images' },
+  { from:'Word', to:'PDF', icon:'📝', type:'word', desc:'Save Word documents as professional PDFs' },
+  { from:'Word', to:'PowerPoint', icon:'🎯', type:'word', desc:'Transform Word content into slides' },
+  { from:'Word', to:'HTML', icon:'🌐', type:'word', desc:'Convert Word docs to web-ready HTML' },
+  { from:'Excel', to:'PDF', icon:'📊', type:'excel', desc:'Export Excel sheets as PDF documents' },
+  { from:'Excel', to:'PowerPoint', icon:'📈', type:'excel', desc:'Turn spreadsheets into slide decks' },
+  { from:'Excel', to:'CSV', icon:'🗃️', type:'excel', desc:'Export Excel data as CSV files' },
+  { from:'PowerPoint', to:'PDF', icon:'🎨', type:'ppt', desc:'Save presentations as PDF files' },
+  { from:'PowerPoint', to:'Word', icon:'📋', type:'ppt', desc:'Extract slide content to Word docs' },
+  { from:'JPG', to:'PDF', icon:'🖼️', type:'image', desc:'Combine images into a single PDF' },
+  { from:'PNG', to:'JPG', icon:'🎑', type:'image', desc:'Convert PNG images to JPG format' },
+  { from:'HTML', to:'PDF', icon:'🌐', type:'other', desc:'Convert web pages to PDF documents' },
+  { from:'TXT', to:'PDF', icon:'📃', type:'other', desc:'Turn plain text files into PDFs' },
+];
+
+function buildGrid() {
+  const grid = document.getElementById('convertersGrid');
+  conversions.forEach((c, i) => {
+    const card = document.createElement('div');
+    card.className = `conv-card ${c.type}`;
+    card.style.animationDelay = (i * 0.04) + 's';
+    card.innerHTML = `
+      <div class="conv-icon ${c.type}">${c.icon}</div>
+      <div class="conv-info">
+        <div class="conv-title">${c.from} → ${c.type === 'image' ? c.to : c.to}</div>
+        <div class="conv-desc">${c.desc}</div>
+      </div>
+      <div class="conv-arrow">›</div>
+    `;
+    card.onclick = () => openModal(c);
+    grid.appendChild(card);
+  });
+}
+
+function openModal(conv) {
+  const iconBg = { pdf:'rgba(255,50,50,0.12)', word:'rgba(0,120,255,0.12)', excel:'rgba(0,180,80,0.12)', ppt:'rgba(255,120,0,0.12)', image:'rgba(180,0,255,0.12)', other:'rgba(0,200,200,0.12)' };
+  const icon = document.getElementById('modalIcon');
+  icon.textContent = conv.icon;
+  icon.style.background = iconBg[conv.type] || iconBg.other;
+
+  document.getElementById('modalTitle').textContent = `${conv.from} to ${conv.to}`;
+  document.getElementById('modalDesc').textContent = conv.desc + '. Upload your file and click Convert Now to get started.';
+  document.getElementById('fileInfo').textContent = '';
+  document.getElementById('progressBar').style.display = 'none';
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('modalFile').value = '';
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+function handleModalFile(input) {
+  if (input.files[0]) {
+    document.getElementById('fileInfo').textContent = '📎 ' + input.files[0].name;
+  }
+}
+
+function handleFileSelect(input) {
+  if (input.files[0]) {
+    showToast('📎 File selected: ' + input.files[0].name + ' — choose conversion format and click Convert!');
+  }
+}
+
+function startConvert() {
+  const bar = document.getElementById('progressBar');
+  const fill = document.getElementById('progressFill');
+  bar.style.display = 'block';
+  let p = 0;
+  const iv = setInterval(() => {
+    p += Math.random() * 18 + 5;
+    if (p >= 100) { p = 100; clearInterval(iv); setTimeout(() => { closeModal(); showToast('✅ Conversion complete! Your file is ready to download.'); }, 400); }
+    fill.style.width = p + '%';
+  }, 200);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+// Drag & drop
+const dz = document.getElementById('mainDrop');
+['dragover','dragenter'].forEach(e => dz.addEventListener(e, ev => { ev.preventDefault(); dz.classList.add('drag-over'); }));
+['dragleave','drop'].forEach(e => dz.addEventListener(e, ev => { ev.preventDefault(); dz.classList.remove('drag-over'); if (ev.dataTransfer?.files[0]) showToast('📎 ' + ev.dataTransfer.files[0].name + ' — select your output format!'); }));
+
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+buildGrid();
+</script>
+</body>
+</html>
